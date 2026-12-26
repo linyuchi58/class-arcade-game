@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🎪 課堂遊樂場</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="css/game.css?v=1.0">
+<link rel="stylesheet" href="css/platform.css?v=1.0">
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<!-- ================= 首頁 ================= -->
+<section id="home" class="screen active">
+  <div class="home-card">
+    <div class="home-top"><button class="btn-ghost sm" id="btn-board-home">🏆 排行榜</button><button class="btn-ghost sm" id="btn-teacher">👩‍🏫 教師後台</button></div>
+    <h1 class="logo"><span class="t">🎪 課堂遊樂場</span><span class="sub">同一份題目，4 種玩法！大螢幕上 1～4 位同學一起挑戰</span></h1>
+
+    <div class="row"><span class="lbl">🎮 玩法</span>
+      <div class="modes" id="mode-chips">
+        <button class="mode" data-m="memory"><b>🃏 翻牌配對</b><small>輪流翻 2 張，題目配答案</small></button>
+        <button class="mode" data-m="match"><b>🔗 連連看</b><small>把答案拖到對的題目</small></button>
+        <button class="mode" data-m="seq"><b>🔢 排序挑戰</b><small>把卡片排成正確順序</small></button>
+        <button class="mode" data-m="fill"><b>✏️ 填空挑戰</b><small>把答案拖進空格</small></button>
+      </div>
+    </div>
+    <div class="row"><span class="lbl" id="pc-lbl">👥 人數</span>
+      <div class="chips" id="pc-chips"></div>
+      <span class="bank-info" id="pc-info"></span>
+    </div>
+    <div class="players-setup" id="players-setup"></div>
+
+    <div class="row"><span class="lbl">📚 題庫</span>
+      <div class="chips" id="bank-chips">
+        <button class="chip" data-bank="code">☁️ 挑戰代碼</button>
+        <button class="chip" data-bank="times">✖️ 九九乘法</button>
+        <button class="chip" data-bank="paste">📋 貼上自己的題目</button>
+      </div>
+      <span class="bank-info" id="bank-info"></span>
+    </div>
+    <div id="code-box">
+      <div class="code-line"><span class="lbl2">🔑 代碼</span><input id="login-code" maxlength="5" inputmode="numeric" value="00000" autocomplete="off"><span id="code-status" class="code-status"></span></div>
+      <div id="recent-codes" class="recent-codes"></div>
+    </div>
+    <div id="paste-box">
+      <textarea id="paste-text" placeholder="任務：哪一個是哺乳類？&#10;正確：鯨魚, 蝙蝠&#10;錯誤：鯊魚, 企鵝, 青蛙&#10;&#10;任務：植物一生的順序&#10;正確：種子, 發芽, 長葉, 開花, 結果&#10;錯誤：落葉&#10;&#10;任務：太陽從＿＿升起&#10;正確：東方&#10;錯誤：西方, 南方, 北方"></textarea>
+      <div class="hint">💡 格式和「氣球拍拍」一樣：每題三行「任務／正確／錯誤」。題目有「順序、排列、由小到大」等字時可以玩排序；題目裡放 ＿＿ 就是填空的空格。</div>
+    </div>
+
+    <div class="row"><span class="lbl" id="qn-lbl">❓ 題數</span>
+      <div class="chips" id="qn-chips"></div>
+      <span class="lbl" style="min-width:auto; margin-left:14px;">⏱️ 時間</span>
+      <div class="chips" id="tm-chips"><button class="chip" data-v="60">1 分鐘</button><button class="chip" data-v="90">1.5 分</button><button class="chip" data-v="120">2 分鐘</button><button class="chip" data-v="180">3 分鐘</button></div>
+    </div>
+    <div class="row"><span class="lbl">⚙️ 設定</span>
+      <div class="toggles">
+        <button class="tog" id="tog-early">🏁 先完成的組就結束比賽</button>
+        <button class="tog" id="tog-sfx">🔊 音效</button>
+        <button class="tog" id="tog-music">🎵 背景音樂</button>
+        <button class="tog" id="tog-tts">🗣️ 唸題目</button>
+      </div>
+    </div>
+    <div class="start-row">
+      <button class="btn-ghost" id="btn-fs-home">⛶ 全螢幕</button>
+      <button class="btn-start" id="btn-start">▶️ 開始挑戰</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 遊戲 ================= -->
+<section id="game" class="screen">
+  <div id="topbar">
+    <button class="hold-end" id="end-l"><span class="fill"></span>⏹ 結束<small>按住 1 秒</small></button>
+    <span class="pill" id="q-progress">第 1 / 10 題</span>
+    <div class="top-mid">
+      <div class="timer" id="timer"><svg viewBox="0 0 100 100"><circle class="bgc" cx="50" cy="50" r="42"/><circle class="fg" id="timer-fg" cx="50" cy="50" r="42" stroke-dasharray="263.9" stroke-dashoffset="0"/></svg><div class="num" id="timer-num">60</div></div>
+    </div>
+    <span class="pill" id="mode-pill">🃏 翻牌配對</span>
+    <button class="icon-btn" id="btn-sfx" title="音效">🔊</button>
+    <button class="icon-btn" id="btn-music" title="背景音樂">🎵</button>
+    <button class="icon-btn" id="btn-fs" title="全螢幕／離開全螢幕">⛶</button>
+    <button class="hold-end" id="end-r"><span class="fill"></span>⏹ 結束<small>按住 1 秒</small></button>
+  </div>
+  <div id="stage"></div>
+  <div class="arena-msg" id="arena-msg"></div>
+</section>
+
+<!-- 就位 -->
+<div class="overlay" id="ready">
+  <h2 id="ready-title">請挑戰的同學站到自己的位置！</h2>
+  <div class="rsub">一人站一格，站好後按自己格子裡的「✋ 我站好了」</div>
+  <div class="r-row">
+    <button class="hold-end" id="ready-end-l"><span class="fill"></span>🏠 回首頁<small>按住 1 秒</small></button>
+    <button class="r-start" id="ready-start"><span class="fill"></span>👆 老師按住 1 秒：開始挑戰</button>
+    <button class="r-auto" id="ready-auto"><span class="bx">✓</span>⚡ 全員站好就自動開始</button>
+    <button class="hold-end" id="ready-end-r"><span class="fill"></span>🏠 回首頁<small>按住 1 秒</small></button>
+  </div>
+  <div class="r-count" id="ready-count">已站好 0 / 2 人</div>
+  <div class="r-cols" id="ready-cols"></div>
+</div>
+<div class="overlay" id="countdown"><div class="cd" id="cd-num">3</div></div>
+<div class="overlay" id="podium">
+  <h2>🏆 頒獎典禮</h2>
+  <div class="pod-sub" id="pod-sub"></div>
+  <div class="pods" id="pods"></div>
+  <div class="pod-upload" id="pod-upload"></div>
+  <div class="pod-btns"><button class="again" id="btn-again">🔁 再玩一次</button><button class="board" id="btn-board-pod">🏆 排行榜</button><button class="home" id="btn-home">🏠 回首頁</button></div>
+</div>
+<!-- ☁️ 雲端相關視窗 -->
+<div class="overlay pf-ov" id="conn-error-modal"><div class="pf-card warn">
+  <h2>⚠️ 雲端題庫連線受阻</h2>
+  <p class="pf-lead">（可能受網路或瀏覽器限制，請依下列 2 步排除）</p>
+  <div class="pf-steps">👉 <b>第 1 步</b>：重新整理網頁<br>👉 <b>第 2 步</b>：改用「無痕視窗」或點擊「新分頁開啟」</div>
+  <p id="conn-error-note" class="pf-err"></p>
+  <button type="button" class="pf-main" id="btn-conn-reload">🔄 重新整理網頁</button>
+  <button type="button" class="pf-sub" id="btn-conn-newtab">🚀 改用新分頁開啟</button>
+  <button type="button" class="pf-sub" data-close="conn-error-modal">返回</button>
+</div></div>
+<div class="overlay pf-ov" id="board-modal"><div class="pf-card wide">
+  <button type="button" class="pf-x" data-close="board-modal">✕</button>
+  <h2 id="board-title">🏆 排行榜</h2>
+  <div class="pf-tablewrap"><table class="pf-table"><thead><tr><th>名次</th><th>選手</th><th>分數</th><th>答對/答錯</th><th>最高連擊</th><th>名次稱號</th><th>時間</th></tr></thead><tbody id="board-tbody"></tbody></table></div>
+</div></div>
+<div class="overlay pf-ov" id="teacher-login-modal"><div class="pf-card">
+  <button type="button" class="pf-x" data-close="teacher-login-modal">✕</button>
+  <h2>👩‍🏫 教師後台</h2>
+  <p class="pf-lead">請輸入阿集老師核發的「教師專屬通行碼」</p>
+  <input id="teacher-pass-input" class="pf-input" type="password" autocomplete="off" placeholder="教師專屬通行碼">
+  <button type="button" class="pf-main" id="btn-teacher-next">🔓 下一步</button>
+</div></div>
+<div class="overlay pf-ov" id="teacher-room-modal"><div class="pf-card">
+  <button type="button" class="pf-x" data-close="teacher-room-modal">✕</button>
+  <h2>🗂 挑戰代碼</h2>
+  <div id="teacher-quota-banner" class="pf-banner"></div>
+  <div class="pf-tabs"><button type="button" id="rm-tab-create" class="on">✨ 建立新代碼</button><button type="button" id="rm-tab-maintain">🛠️ 維護現有代碼</button></div>
+  <div id="rm-create">
+    <label class="pf-lbl">5 位數代碼</label><input id="create-code" class="pf-input" inputmode="numeric" maxlength="5">
+    <div id="create-suggest" class="pf-chips"></div>
+    <label class="pf-lbl">設定管理密碼（自己記得就好）</label><input id="create-pin" class="pf-input" type="password" autocomplete="new-password">
+    <button type="button" id="btn-create-room" class="pf-main">✨ 建立代碼並進入後台</button>
+  </div>
+  <div id="rm-maintain" style="display:none">
+    <label class="pf-lbl">5 位數代碼</label><input id="maintain-code" class="pf-input" inputmode="numeric" maxlength="5">
+    <label class="pf-lbl">管理密碼 <small>（自己建立的代碼可以不填）</small></label><input id="maintain-pin" class="pf-input" type="password" autocomplete="off">
+    <button type="button" class="pf-main" id="btn-maintain-room">🔓 驗證並進入後台</button>
+  </div>
+</div></div>
+<div class="overlay pf-ov" id="admin-overlay"><div class="pf-card admin">
+  <button type="button" class="pf-x" data-close="admin-overlay">✕</button>
+  <h2 id="admin-title">⚙️ 管理後台</h2>
+  <div class="pf-tabs"><button type="button" data-atab="tasks" class="on">📝 題庫設定</button><button type="button" data-atab="records">📊 成績紀錄</button><button type="button" data-atab="diag">🩺 連線檢查</button></div>
+  <div id="admin-panel-tasks" class="pf-panel"></div>
+  <div id="admin-panel-records" class="pf-panel" style="display:none"></div>
+  <div id="admin-panel-diag" class="pf-panel" style="display:none"></div>
+</div></div>
+<div id="toast"></div>
+<div class="ver">課堂遊樂場 v1.0</div>
+
+<script src="js/audio.js?v=1.0"></script>
+<script src="js/scene.js?v=1.0"></script>
+<script src="js/fx.js?v=1.0"></script>
+<script src="js/banks.js?v=1.0"></script>
+<script src="js/platform.js?v=1.0"></script>
+<script src="js/game.js?v=1.0"></script>
+<script>window.XCOPY_CFG={repo:"class-arcade-game",name:"課堂遊樂場",selfRe:/遊樂場|arcade/i,anchorSel:"#btn-save-cfg",getSession:()=>({teacherPass:Platform._S.teacherPass,roomCode:Platform._S.code}),save:()=>Platform.saveCfg()};</script>
+<!-- XCOPY START v1.0 （一鍵複製題庫到其他遊戲；由 Claude 統一維護，請勿手動修改此區塊） -->
+<style>
+.xc-btn{background:linear-gradient(135deg,#6c5ce7,#a29bfe);color:#fff;border:none;border-radius:10px;font-weight:900;font-size:15px;padding:8px 16px;cursor:pointer;margin:0 0 0 8px;box-shadow:0 3px 0 #4834d4;font-family:inherit}
+.xc-btn:hover{filter:brightness(1.08)}
+#xc-overlay{position:fixed;inset:0;background:rgba(20,24,40,.62);z-index:2147483000;display:none;align-items:center;justify-content:center;padding:12px;font-family:inherit}
+#xc-overlay.show{display:flex}
+#xc-box{background:#fff;border-radius:18px;max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:18px 20px;box-shadow:0 18px 50px rgba(0,0,0,.35);color:#2d3436;text-align:left}
+#xc-box h3{margin:0 0 6px;font-size:21px;color:#4834d4;border:none;padding:0}
+#xc-box .xc-sub{font-size:13.5px;color:#636e72;line-height:1.6;margin-bottom:10px}
+#xc-box .xc-src{background:#f1f0ff;border-radius:10px;padding:8px 12px;font-weight:800;margin-bottom:10px;font-size:15px}
+#xc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:8px 0 12px}
+.xc-item{display:flex;align-items:center;gap:8px;border:2px solid #dfe6e9;border-radius:12px;padding:8px 10px;cursor:pointer;font-weight:800;font-size:15px;user-select:none;background:#fff}
+.xc-item input{width:20px;height:20px;accent-color:#6c5ce7;flex:none}
+.xc-item.on{border-color:#6c5ce7;background:#f4f2ff}
+.xc-item.dis{opacity:.45;cursor:not-allowed;font-weight:600}
+.xc-item small{display:block;font-size:11.5px;color:#888;font-weight:600}
+.xc-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.xc-go{background:#00b894;color:#fff;border:none;border-radius:12px;font-size:17px;font-weight:900;padding:10px 22px;cursor:pointer;box-shadow:0 3px 0 #00876a;font-family:inherit}
+.xc-go:disabled{background:#b2bec3;box-shadow:none;cursor:wait}
+.xc-ghost{background:#f1f2f6;color:#2d3436;border:none;border-radius:10px;font-size:14px;font-weight:800;padding:8px 14px;cursor:pointer;font-family:inherit}
+#xc-msg{margin-top:10px;font-size:14.5px;line-height:1.7}
+#xc-msg .xc-line{padding:6px 10px;border-radius:8px;background:#f8f9fa;margin:4px 0}
+#xc-msg a{color:#0984e3;font-weight:900;margin-left:6px}
+.xc-spin{display:inline-block;width:16px;height:16px;border:3px solid #a29bfe;border-top-color:transparent;border-radius:50%;animation:xcspin .8s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes xcspin{to{transform:rotate(360deg)}}
+</style>
+<div id="xc-overlay" role="dialog" aria-modal="true">
+  <div id="xc-box">
+    <h3>📤 一鍵複製到其他遊戲</h3>
+    <div class="xc-sub">把這個代碼的題目（含題庫名稱、秒數、速度等設定）複製到勾選的遊戲，學生用<b>同一個代碼</b>就能玩不同遊戲。<br>
+      ・會<b>先自動儲存</b>您目前編輯的題庫，再開始複製。<br>
+      ・目標遊戲裡如果已有您自己的同號代碼 → 直接更新題目（不扣額度）；沒有 → 新建代碼（扣該遊戲 1 組額度；號碼被別人用走時會自動換號）。</div>
+    <div class="xc-src" id="xc-src">來源代碼：—</div>
+    <div class="xc-row">
+      <b>勾選要複製過去的遊戲：</b>
+      <span><button class="xc-ghost" type="button" id="xc-all">全選</button> <button class="xc-ghost" type="button" id="xc-none">全不選</button></span>
+    </div>
+    <div id="xc-list"><div><span class="xc-spin"></span>正在讀取遊戲清單…</div></div>
+    <div class="xc-row">
+      <button class="xc-ghost" type="button" id="xc-close">關閉</button>
+      <button class="xc-go" type="button" id="xc-go" disabled>🚀 開始複製</button>
+    </div>
+    <div id="xc-msg"></div>
+  </div>
+</div>
+<script>
+(function () {
+  const XC_VER = '1.0';
+  const HUB_URL = "https://script.google.com/macros/s/AKfycby7-7iDeLAJprJ5tYkvus3POQIYRstH72t6pg_mpR9_TKY6MHoHR7gnfNG3fEOJvLEL/exec";
+  const CFG = window.XCOPY_CFG || {};
+  const SELF_REPO = CFG.repo || (location.pathname.split('/').filter(Boolean)[0] || '');
+  let games = null, selfGame = null, busy = false;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sess = () => { if (typeof CFG.getSession === 'function') return CFG.getSession(); return (typeof adminSession !== 'undefined' && adminSession) ? adminSession : (window.adminSession || null); };
+
+  async function hubGet(qs) {
+    const res = await fetch(`${HUB_URL}?${qs}&t=${Date.now()}`, { method: 'GET', credentials: 'omit', redirect: 'follow' });
+    return res.json();
+  }
+  async function hubPost(body) {
+    const res = await fetch(HUB_URL, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    return res.json();
+  }
+
+  function isSelf(g) {
+    if (SELF_REPO && g.playUrl && g.playUrl.indexOf('/' + SELF_REPO) >= 0) return true;
+    if (CFG.selfRe && CFG.selfRe.test(g.gameId + '_' + g.gameName)) return true;
+    return false;
+  }
+
+  async function loadGames() {
+    if (games) return games;
+    let list = [];
+    try {
+      const d = await hubGet('action=listCopyTargets');
+      if (d && Array.isArray(d.games)) list = d.games;
+    } catch (e) {}
+    if (!list.length) {   // 舊版總控台（v7.8 以前）：改用 queryMyStatus 取得遊戲清單
+      const s = sess();
+      const d = await hubGet('action=queryMyStatus&queryKey=' + encodeURIComponent((s && s.teacherPass) || ''));
+      if (d && Array.isArray(d.gamesUsage)) list = d.gamesUsage.map(g => ({ gameId: g.gameId, gameName: g.gameName, quizType: g.quizType, playUrl: '', icon: '' }));
+      else throw new Error((d && d.message) || '讀不到遊戲清單');
+    }
+    games = list;
+    selfGame = list.find(isSelf) || null;
+    return list;
+  }
+
+  function guessIcon(g) {
+    if (g.icon) return g.icon;
+    const k = g.gameId + g.gameName;
+    const m = [[/遊樂場|arcade/i, '🎪'], [/搶答|擂台|buzz/i, '🏟️'], [/分類|拖曳|sort|drag/i, '🗂️'], [/氣球|balloon/i, '🎈'], [/碰碰車|bumper/i, '🏎️'], [/迷宮|maze/i, '🚀'], [/扭蛋|gacha/i, '🥚'], [/地鼠|whack/i, '🔨'], [/青蛙|frog/i, '🐸'], [/漢堡|burger/i, '🍔'], [/雷射|defense/i, '🧮'], [/列車|接龍|sentence/i, '🚂']];
+    for (const [re, ic] of m) if (re.test(k)) return ic;
+    return '🎮';
+  }
+
+  function renderList() {
+    const box = $('xc-list');
+    const others = games.filter(g => g !== selfGame);
+    if (!others.length) { box.innerHTML = '<div>（目前沒有其他已註冊的遊戲）</div>'; return; }
+    box.innerHTML = others.map((g, i) => {
+      const special = g.quizType === 'SPECIAL';
+      return `<label class="xc-item${special ? ' dis' : ''}" data-i="${i}">
+        <input type="checkbox" ${special ? 'disabled' : ''} value="${esc(g.gameId)}">
+        <span>${guessIcon(g)} ${esc(g.gameName)}${special ? '<small>題型不同，無法複製</small>' : ''}</span></label>`;
+    }).join('');
+    box.querySelectorAll('input[type=checkbox]').forEach(cb => cb.addEventListener('change', syncOn));
+    syncOn();
+  }
+  function syncOn() {
+    let n = 0;
+    $('xc-list').querySelectorAll('.xc-item').forEach(l => { const on = l.querySelector('input').checked; l.classList.toggle('on', on); if (on) n++; });
+    $('xc-go').disabled = busy || n === 0;
+    $('xc-go').textContent = n ? `🚀 開始複製到 ${n} 款遊戲` : '🚀 開始複製';
+  }
+  function setAll(v) { $('xc-list').querySelectorAll('input:not(:disabled)').forEach(cb => cb.checked = v); syncOn(); }
+
+  function chooseSelfUI() {
+    // 找不到「這款遊戲」在總控台的登記名稱時，讓老師指定一次（記在這台裝置）
+    const saved = (() => { try { return localStorage.getItem('xc_self_' + SELF_REPO); } catch (e) { return null; } })();
+    if (saved) { selfGame = games.find(g => g.gameId === saved) || null; if (selfGame) return true; }
+    $('xc-list').innerHTML = `<div style="grid-column:1/-1">⚠️ 系統認不出「這款遊戲」在總控台的登記名稱，請點一下哪一個是<b>目前這款遊戲</b>（只需選一次）：</div>` +
+      games.map(g => `<button type="button" class="xc-ghost" data-self="${esc(g.gameId)}">${guessIcon(g)} ${esc(g.gameName)}</button>`).join('');
+    $('xc-list').querySelectorAll('[data-self]').forEach(b => b.addEventListener('click', () => {
+      selfGame = games.find(g => g.gameId === b.dataset.self);
+      try { localStorage.setItem('xc_self_' + SELF_REPO, selfGame.gameId); } catch (e) {}
+      renderList();
+    }));
+    return false;
+  }
+
+  async function open() {
+    const s = sess();
+    $('xc-msg').innerHTML = '';
+    $('xc-overlay').classList.add('show');
+    if (!s || !s.teacherPass) {
+      $('xc-src').textContent = '來源代碼：—';
+      $('xc-list').innerHTML = '<div style="grid-column:1/-1">🔑 請先用<b>教師通行碼</b>登入後台並開啟您的代碼，才能一鍵複製。</div>';
+      $('xc-go').disabled = true; return;
+    }
+    const code = String(s.roomCode || '').padStart(5, '0');
+    if (!s.roomCode || code === '00000') {
+      $('xc-src').textContent = '來源代碼：—';
+      $('xc-list').innerHTML = '<div style="grid-column:1/-1">📌 請先開啟（或新增）一個您自己的挑戰代碼，自學代碼 00000 不能複製。</div>';
+      $('xc-go').disabled = true; return;
+    }
+    $('xc-src').innerHTML = `來源代碼：<span style="color:#e74c3c">[${esc(code)}]</span>　（${esc(CFG.name || document.title)}）`;
+    if (!games) $('xc-list').innerHTML = '<div><span class="xc-spin"></span>正在讀取遊戲清單…</div>';
+    try {
+      await loadGames();
+      if (!selfGame && !chooseSelfUI()) return;
+      renderList();
+    } catch (e) {
+      $('xc-list').innerHTML = `<div style="grid-column:1/-1">❌ 讀取遊戲清單失敗：${esc(e.message || e)}<br>請確認網路後再按一次「📤 一鍵複製到其他遊戲」。</div>`;
+    }
+  }
+  function close() { if (!busy) $('xc-overlay').classList.remove('show'); }
+
+  async function go() {
+    const s = sess(); if (!s || busy || !selfGame) return;
+    const targets = [...$('xc-list').querySelectorAll('input:checked')].map(cb => cb.value);
+    if (!targets.length) return;
+    busy = true; syncOn();
+    const msg = $('xc-msg');
+    msg.innerHTML = '<div class="xc-line"><span class="xc-spin"></span>① 正在儲存目前題庫…</div>';
+    let saved = true;
+    try {
+      if (typeof CFG.save === 'function') saved = await CFG.save();
+      else if (typeof saveRoomConfigToCloud === 'function') await saveRoomConfigToCloud();
+    } catch (e) {}
+    if (saved === false) { msg.innerHTML = '<div class="xc-line">⚠️ 題庫沒有儲存成功（請看畫面上方的提示修正後再試），這次沒有複製。</div>'; busy = false; syncOn(); return; }
+    msg.innerHTML = `<div class="xc-line"><span class="xc-spin"></span>② 正在複製到 ${targets.length} 款遊戲（約 10～40 秒，請勿關閉）…</div>`;
+    try {
+      const d = await hubPost({ action: 'copyBumperQuizToGames', passCode: s.teacherPass, sourceGameId: selfGame.gameId, sourceRoomCode: String(s.roomCode).padStart(5, '0'), targetGameIds: targets, customSettings: null });
+      if (d.status !== 'success') { msg.innerHTML = `<div class="xc-line">${esc(d.message || '複製失敗')}</div>`; }
+      else {
+        const lines = (d.report || []).map(line => {
+          let link = '';
+          const g = games.find(x => line.indexOf('【' + x.gameName + '】') >= 0);
+          const m = line.match(/\[(\d{5})\]/);
+          if (g && g.playUrl && m && /^(✅|🎉)/.test(line)) link = `<a href="${esc(g.playUrl)}?code=${m[1]}" target="_blank" rel="noopener">▶ 開啟</a>`;
+          return `<div class="xc-line">${esc(line)}${link}</div>`;
+        }).join('');
+        msg.innerHTML = `<div class="xc-line" style="background:#e8fff5;font-weight:900">${esc(d.message || '完成')}</div>${lines}`;
+      }
+    } catch (e) {
+      msg.innerHTML = '<div class="xc-line">❌ 網路連線失敗，請稍後再試一次（已建立的代碼不會重複扣額度：同號代碼會改成更新）。</div>';
+    }
+    busy = false; syncOn();
+  }
+
+  function inject() {
+    const panel = document.getElementById(CFG.panelId || 'admin-panel-tasks');
+    if (!panel || panel.querySelector('.xc-btn')) return;
+    const saveBtn = CFG.anchorSel ? panel.querySelector(CFG.anchorSel) : panel.querySelector('button[onclick*="saveRoomConfigToCloud"]');
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'xc-btn'; b.textContent = '📤 一鍵複製到其他遊戲';
+    b.title = '把這個代碼的題目直接複製到其他遊戲（不用另外登入題庫平台）';
+    b.addEventListener('click', open);
+    if (saveBtn && saveBtn.parentNode) saveBtn.parentNode.insertBefore(b, saveBtn.nextSibling);
+    else panel.insertBefore(b, panel.firstChild);
+  }
+
+  $('xc-close').addEventListener('click', close);
+  $('xc-overlay').addEventListener('click', e => { if (e.target.id === 'xc-overlay') close(); });
+  $('xc-all').addEventListener('click', () => setAll(true));
+  $('xc-none').addEventListener('click', () => setAll(false));
+  $('xc-go').addEventListener('click', go);
+  window.XCOPY = { open, ver: XC_VER };
+  function boot() {
+    inject();
+    const panel = document.getElementById(CFG.panelId || 'admin-panel-tasks');
+    if (panel && window.MutationObserver) new MutationObserver(() => { if (!panel.querySelector('.xc-btn')) inject(); }).observe(panel, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+<!-- XCOPY END -->
+</body>
+</html>
