@@ -5,7 +5,7 @@
   const CNAMES = ['紅色', '藍色', '綠色', '黃色'];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MODES = {
-    memory: { name: '🃏 翻牌配對', maxN: 4, qn: [6, 8, 10, 12], unit: '對', qlbl: '🃏 幾對', team: false },
+    memory: { name: '🃏 翻牌配對', maxN: 4, qn: [6, 8, 10, 12], qnBig: [4, 6, 8], unit: '對', qlbl: '🃏 幾對', team: false },
     match: { name: '🔗 連連看', maxN: 2, qn: [3, 4, 5, 6], unit: '回合', qlbl: '🔁 回合', team: true },
     seq: { name: '🔢 排序挑戰', maxN: 2, qn: [4, 6, 8, 10], unit: '題', qlbl: '❓ 題數', team: true },
     fill: { name: '✏️ 填空挑戰', maxN: 2, qn: [5, 8, 10, 15], unit: '題', qlbl: '❓ 題數', team: true },
@@ -13,12 +13,17 @@
 
   // ---------- 設定（記在這台電腦） ----------
   const CFG = Object.assign({ mode: 'memory', n: 2, bank: 'code', code: '00000', qn: { memory: 8, match: 4, seq: 6, fill: 8 }, tm: 120, early: true, tts: false,
-    chars: ['bear', 'bunny', 'cat', 'frog'], names: ['', '', '', ''], paste: '' },
+    chars: ['bear', 'bunny', 'cat', 'frog'], names: ['', '', '', ''], paste: '', layout: 'auto' },
     (() => { try { return JSON.parse(localStorage.getItem('AR_CFG') || '{}'); } catch (e) { return {}; } })());
   if (!MODES[CFG.mode]) CFG.mode = 'memory';
   if (typeof CFG.qn !== 'object') CFG.qn = { memory: 8, match: 4, seq: 6, fill: 8 };
   const saveCfg = () => { try { localStorage.setItem('AR_CFG', JSON.stringify(CFG)); } catch (e) {} };
   const M = () => MODES[CFG.mode];
+  // 🖥️ 大螢幕版（可以摸的卡片都在畫面 38% 以下）／📱 平板版（全畫面）
+  const autoBig = () => window.innerWidth >= 1600;
+  const isBig = () => CFG.layout === 'big' || (CFG.layout !== 'tab' && autoBig());
+  const qnOpts = (mode) => (isBig() && MODES[mode].qnBig) || MODES[mode].qn;
+  const qnOf = (mode) => { const o = qnOpts(mode); const v = CFG.qn[mode]; return o.includes(v) ? v : o.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a, o[0]); };
   const clampN = () => { CFG.n = Math.max(1, Math.min(M().maxN, CFG.n || 1)); };
   const nameOf = (i, team) => CFG.names[i] || (team ? `${CNAMES[i]}隊` : `${CNAMES[i]}選手`);
 
@@ -114,8 +119,8 @@
     $('#pc-chips').innerHTML = pcs.map(([v, t]) => `<button class="chip big ${v === CFG.n ? 'on' : ''}" data-n="${v}">${t}</button>`).join('');
     $('#pc-info').textContent = m.team ? (CFG.n === 2 ? '螢幕分成左右兩半，兩組同時搶快' : '大家一起在同一個畫面作答') : (CFG.n === 1 ? '自己挑戰，看幾次能全部配對' : '輪流翻牌，配對成功可以再翻一次');
     $('#qn-lbl').textContent = m.qlbl;
-    const q = CFG.qn[CFG.mode] || m.qn[1];
-    $('#qn-chips').innerHTML = m.qn.map(v => `<button class="chip ${v === q ? 'on' : ''}" data-v="${v}">${v} ${m.unit}</button>`).join('');
+    const q = qnOf(CFG.mode);
+    $('#qn-chips').innerHTML = qnOpts(CFG.mode).map(v => `<button class="chip ${v === q ? 'on' : ''}" data-v="${v}">${v} ${m.unit}</button>`).join('');
     document.querySelectorAll('#bank-chips .chip').forEach(b => b.classList.toggle('on', b.dataset.bank === CFG.bank));
     document.querySelectorAll('#tm-chips .chip').forEach(b => b.classList.toggle('on', +b.dataset.v === CFG.tm));
     $('#paste-box').classList.toggle('show', CFG.bank === 'paste');
@@ -127,6 +132,8 @@
     $('#tog-sfx').classList.toggle('on', SFX.sfxOn);
     $('#tog-music').classList.toggle('on', SFX.musicOn);
     $('#tog-tts').classList.toggle('on', CFG.tts);
+    $('#tog-lay').classList.add('on');
+    $('#tog-lay').textContent = CFG.layout === 'auto' ? `${autoBig() ? '🖥️' : '📱'} 版面：自動（${autoBig() ? '大螢幕' : '平板'}）` : CFG.layout === 'big' ? '🖥️ 版面：大螢幕版' : '📱 版面：平板版';
     updBankInfo();
     const box = $('#players-setup');
     clearMinis(box);
@@ -161,6 +168,7 @@
     $('#tog-sfx').addEventListener('click', () => { SFX.setSfx(!SFX.sfxOn); SFX.play.pop(); renderHome(); updTopIcons(); });
     $('#tog-music').addEventListener('click', () => { SFX.setMusic(!SFX.musicOn); renderHome(); updTopIcons(); });
     $('#tog-tts').addEventListener('click', () => { CFG.tts = !CFG.tts; saveCfg(); renderHome(); });
+    $('#tog-lay').addEventListener('click', () => { SFX.play.pop(); CFG.layout = { auto: 'big', big: 'tab', tab: 'auto' }[CFG.layout] || 'auto'; saveCfg(); renderHome(); toast(isBig() ? '🖥️ 大螢幕版：可以點的卡片都放在下方 2/3，學生摸得到' : '📱 平板版：卡片排滿整個畫面，適合平板練習'); });
     $('#btn-fs-home').addEventListener('click', toggleFs);
     $('#btn-start').addEventListener('click', startSession);
     const ci = $('#login-code');
@@ -183,7 +191,8 @@
       if (res.ar && !res.isDefault) {   // 老師在後台設定的預設值
         if (MODES[res.ar.mode]) CFG.mode = res.ar.mode;
         if (+res.ar.n > 0) CFG.n = +res.ar.n;
-        if (+res.ar.qn > 0) { const opts = MODES[CFG.mode].qn; CFG.qn[CFG.mode] = opts.reduce((a, b) => Math.abs(b - res.ar.qn) < Math.abs(a - res.ar.qn) ? b : a, opts[0]); }
+        if (['auto', 'big', 'tab'].includes(res.ar.lay)) CFG.layout = res.ar.lay;
+        if (+res.ar.qn > 0) { CFG.qn[CFG.mode] = +res.ar.qn; CFG.qn[CFG.mode] = qnOf(CFG.mode); }
         if (+res.ar.tm > 0) CFG.tm = +res.ar.tm;
         saveCfg(); renderHome();
       }
@@ -236,7 +245,7 @@
     clampN();
     const b = await getBank(); if (!b) return;
     if (!b.bank.tasks || !b.bank.tasks.length) { toast('⚠️ 題目讀不到，請檢查貼上的格式（任務／正確／錯誤）'); return; }
-    const qn = CFG.qn[CFG.mode] || M().qn[1];
+    const qn = qnOf(CFG.mode);
     const content = buildContent(CFG.mode, b.bank, qn);
     if (content.err) { toast(content.err, 4200); return; }
     if (content.note) toast(content.note, 3200);
@@ -244,7 +253,7 @@
     enterFs();
     const team = M().team;
     G = {
-      mode: CFG.mode, n: CFG.n, team, bank: b.bank, title: b.bank.title, cloud: CFG.bank === 'code' && Platform.ready(), code: b.code || '', qn, content, phase: 'ready', done: 0, tm: CFG.tm,
+      mode: CFG.mode, n: CFG.n, team, big: isBig(), bank: b.bank, title: b.bank.title, cloud: CFG.bank === 'code' && Platform.ready(), code: b.code || '', qn, content, phase: 'ready', done: 0, tm: CFG.tm,
       players: Array.from({ length: CFG.n }, (_, i) => ({ i, name: nameOf(i, team), type: CFG.chars[i], color: COLORS[i], score: 0, correct: 0, wrong: 0, streak: 0, maxStreak: 0, mood: 'idle', qi: 0, fin: false, finAt: 0, wrongQs: [] })),
     };
     buildStage();
@@ -317,6 +326,7 @@
   // ================= 舞台 =================
   function buildStage() {
     const st = $('#stage'); clearMinis(st); st.innerHTML = ''; st.className = 'm-' + G.mode;
+    $('#game').classList.toggle('lay-big', !!G.big);
     $('#mode-pill').textContent = MODES[G.mode].name;
     setTimer(1, G.tm);
     if (G.mode === 'memory') return buildMemory(st);
@@ -386,7 +396,11 @@
     const pairs = p.rounds[p.qi];
     p.left = pairs.length;
     const qs = pairs.map((pr, k) => ({ pr, k })), as = Banks.shuffle(qs);
-    p.body.innerHTML = `<div class="m-head">把右邊的答案拖到對的題目旁邊（也可以先點答案、再點題目）</div>
+    if (G.big) {   // 大螢幕：題目字在上方（只要看），放答案的格子和答案卡都在下方 2/3
+      p.body.innerHTML = `<div class="mb-qrow">${qs.map(({ pr, k }) => `<div class="m-q" data-drop data-k="${k}"><div class="m-qt" data-fit="40" data-fitmin="14">${esc(pr.q)}</div><div class="m-slot"><span>⬇ 放這裡</span></div></div>`).join('')}</div>
+        <div class="m-head">⬆ 把下面的答案拖到對的題目格子（也可以先點答案、再點格子）</div>
+        <div class="mb-arow">${as.map(({ pr, k }) => `<div class="m-a" data-k="${k}"><div class="m-at" data-fit="56" data-fitmin="12">${cardHtml(pr.a)}</div></div>`).join('')}</div>`;
+    } else p.body.innerHTML = `<div class="m-head">把右邊的答案拖到對的題目旁邊（也可以先點答案、再點題目）</div>
       <div class="m-grid"><div class="m-col">${qs.map(({ pr, k }) => `<div class="m-q" data-drop data-k="${k}"><div class="m-qt" data-fit="34">${esc(pr.q)}</div><div class="m-slot"></div></div>`).join('')}</div>
       <div class="m-col">${as.map(({ pr, k }) => `<div class="m-a" data-k="${k}"><div class="m-at" data-fit="34">${cardHtml(pr.a)}</div></div>`).join('')}</div></div>`;
     p.sel = null;
@@ -395,7 +409,7 @@
       const pr = pairs[+q.dataset.k];
       if (a.dataset.k === q.dataset.k) {
         a.classList.add('locked', 'ok'); q.classList.add('locked', 'ok'); a.classList.remove('sel'); p.sel = null;
-        q.querySelector('.m-slot').appendChild(a);
+        const sl = q.querySelector('.m-slot'); sl.innerHTML = ''; sl.appendChild(a);
         SFX.play.correct();
         award(p, q, 100 + Math.min(4, p.streak) * 10);
         if (--p.left <= 0) { SFX.play.star(); advance(p, 800); }
@@ -418,9 +432,9 @@
     let cards = Banks.shuffle(q.order.map((t, k) => ({ t, k })));
     if (cards.every((c, i) => c.k === i)) cards = cards.slice(1).concat(cards[0]);   // 不要一開始就排好
     p.tries = 0;
-    p.body.innerHTML = `<div class="q-card"><span class="q-tag">${esc(q.tag)}</span><div class="q-text" data-fit="44" data-fitmin="16">${esc(q.text)}</div></div>
+    p.body.innerHTML = `<div class="q-card"><span class="q-tag">${esc(q.tag)}</span><div class="q-text" data-fit="${G.big ? 56 : 44}" data-fitmin="16">${esc(q.text)}</div></div>
       <div class="s-slots">${q.order.map((_, k) => `<div class="s-slot" data-drop data-pos="${k}"><span class="s-no">${k + 1}</span></div>`).join('')}</div>
-      <div class="s-tray" data-drop data-tray>${cards.map(c => `<div class="s-card" data-k="${c.k}"><div class="s-ct" data-fit="30" data-fitmin="11">${cardHtml(c.t)}</div></div>`).join('')}</div>
+      <div class="s-tray" data-drop data-tray>${cards.map(c => `<div class="s-card" data-k="${c.k}"><div class="s-ct" data-fit="${G.big ? 48 : 30}" data-fitmin="11">${cardHtml(c.t)}</div></div>`).join('')}</div>
       <div class="s-hint">拖到 1、2、3… 的格子裡（點一下卡片＝放到下一格；點格子裡的卡片＝拿回來）</div>`;
     const tray = p.body.querySelector('.s-tray');
     const slots = [...p.body.querySelectorAll('.s-slot')];
@@ -465,9 +479,9 @@
     const q = G.content.list[p.qi];
     const opts = Banks.shuffle([q.correct, ...q.wrong]);
     p.qStart = Date.now();
-    p.body.innerHTML = `<div class="q-card fill">${q.lead ? `<div class="f-lead" data-fit="46" data-fitmin="16">${esc(q.lead)}</div>` : ''}
-        <div class="f-sent" data-fit="${q.lead ? 40 : 50}" data-fitmin="16"><span>${esc(q.before)}</span><span class="f-blank" data-drop>？</span><span>${esc(q.after)}</span></div></div>
-      <div class="f-opts n${opts.length}">${opts.map((o, k) => `<div class="f-chip o${k}" data-v="${esc(o)}"><div class="f-ct" data-fit="34" data-fitmin="12">${cardHtml(o)}</div></div>`).join('')}</div>`;
+    p.body.innerHTML = `<div class="q-card fill">${q.lead ? `<div class="f-lead" data-fit="${G.big ? 54 : 46}" data-fitmin="16">${esc(q.lead)}</div>` : ''}
+        <div class="f-sent" data-fit="${G.big ? 58 : q.lead ? 40 : 50}" data-fitmin="16"><span>${esc(q.before)}</span><span class="f-blank" data-drop>？</span><span>${esc(q.after)}</span></div></div>
+      <div class="f-opts n${opts.length}">${opts.map((o, k) => `<div class="f-chip o${k}" data-v="${esc(o)}"><div class="f-ct" data-fit="${G.big ? 64 : 34}" data-fitmin="12">${cardHtml(o)}</div></div>`).join('')}</div>`;
     const blank = p.body.querySelector('.f-blank');
     const answer = (chip) => {
       if (chip.classList.contains('locked')) return;

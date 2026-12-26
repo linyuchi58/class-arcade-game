@@ -157,7 +157,7 @@ const Platform = (() => {
       if (!$('create-code').value && list[0]) $('create-code').value = list[0];
     } catch (e) {}
   }
-  const AR_DEF = { mode: 'memory', n: 2, qn: 8, tm: 120 };
+  const AR_DEF = { mode: 'memory', n: 2, qn: 8, tm: 120, lay: 'auto' };
   function defaultCfg() { return { title: '我的遊樂場題庫', tasks: JSON.parse(JSON.stringify(Banks.PRIME.tasks)), ar: Object.assign({}, AR_DEF) }; }
   async function submitCreate() {
     const code = ($('create-code').value || '').replace(/\D/g, '');
@@ -205,6 +205,7 @@ const Platform = (() => {
       <div class="pf-sec"><h3>📝 基本設定</h3>
         <div class="pf-row"><label>題庫名稱</label><input id="cfg-title" maxlength="30" value="${esc(c.title)}"></div>
         <div class="pf-row"><label>預設玩法</label>${seg('cfg-mode', ['memory', 'match', 'seq', 'fill'], c.ar.mode, v => ({ memory: '🃏 翻牌配對', match: '🔗 連連看', seq: '🔢 排序', fill: '✏️ 填空' })[v])}</div>
+        <div class="pf-row"><label>畫面版面</label>${seg('cfg-lay', ['auto', 'big', 'tab'], c.ar.lay, v => ({ auto: '自動判斷', big: '🖥️ 大螢幕版', tab: '📱 平板版' })[v])}<small style="color:#64748b">（大螢幕版：可以點的卡片都在下方 2/3，學生摸得到）</small></div>
         <div class="pf-row"><label>預設人數/組數</label>${seg('cfg-n', [1, 2, 3, 4], c.ar.n, v => `${v}`)}<small style="color:#64748b">（連連看、排序、填空最多 2 組）</small></div>
         <div class="pf-row"><label>預設題數</label>${seg('cfg-qn', [6, 8, 10, 12], c.ar.qn, v => `${v}`)}<small style="color:#64748b">（翻牌＝幾對；其他玩法自動換成最接近的題數）</small></div>
         <div class="pf-row"><label>遊戲時間</label>${seg('cfg-tm', [60, 90, 120, 180], c.ar.tm, v => v % 60 ? `${v / 60} 分` : `${v / 60} 分鐘`)}</div>
@@ -264,7 +265,7 @@ const Platform = (() => {
     if (bad >= 0) { toast(`⚠️ 第 ${bad + 1} 題的題目和正確答案都要填`); return false; }
     const pickOn = (id, d) => +((document.querySelector(`#${id} .on`) || {}).dataset?.v || d);
     const pickS = (id, d) => ((document.querySelector(`#${id} .on`) || {}).dataset || {}).v || d;
-    const out = Object.assign({}, S.cfg.raw || {}, { title: ($('cfg-title').value || '').trim() || '我的遊樂場題庫', tasks, ar: { mode: pickS('cfg-mode', 'memory'), n: pickOn('cfg-n', 2), qn: pickOn('cfg-qn', 8), tm: pickOn('cfg-tm', 120) }, listOnHome: $('cfg-list-home').checked, gameType: 'arcade' });
+    const out = Object.assign({}, S.cfg.raw || {}, { title: ($('cfg-title').value || '').trim() || '我的遊樂場題庫', tasks, ar: { mode: pickS('cfg-mode', 'memory'), n: pickOn('cfg-n', 2), qn: pickOn('cfg-qn', 8), tm: pickOn('cfg-tm', 120), lay: pickS('cfg-lay', 'auto') }, listOnHome: $('cfg-list-home').checked, gameType: 'arcade' });
     delete out.roomPin; delete out.teacherPin; delete out.teacherPass;
     try {
       const d = await gasPost({ action: 'saveRoomConfig', roomCode: S.code, teacherPin: S.pin, teacherPass: S.teacherPass, config: out });
