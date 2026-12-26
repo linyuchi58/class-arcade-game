@@ -5,7 +5,7 @@
 // ・00000 是公開代碼（預設題庫）；其他代碼一定要讀到老師的題庫，絕不退回預設題庫
 // =====================================================================
 const Platform = (() => {
-  const GAS_URL = "";   // 課堂遊樂場專用 Code.gs v3.4（老師部署後填入；空白時只能玩 00000 與首頁題目）
+  const GAS_URL = "https://script.google.com/macros/s/AKfycbyfUEHOvEusa2UYDDALOY1lJSs-VH3fOM_3B04aPGmDSAMf4iC2ccYn7_uXhZkt05c/exec";   // 課堂遊樂場專用 Code.gs v3.4
   const BALLOON_GAS_URL = "https://script.google.com/macros/s/AKfycbzM3SN_KA-2oF7bzs5A5eSV2EkLcL9YxRIhzPU0Rhd6QifLIJbxlf6FeIPT6YVb8skk/exec";   // 匯入氣球拍拍題目用（唯讀）
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
