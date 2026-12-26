@@ -158,16 +158,17 @@ const Platform = (() => {
     } catch (e) {}
   }
   const AR_DEF = { mode: 'memory', n: 2, qn: 8, tm: 120, lay: 'auto' };
-  function defaultCfg() { return { title: '我的遊樂場題庫', tasks: JSON.parse(JSON.stringify(Banks.PRIME.tasks)), ar: Object.assign({}, AR_DEF) }; }
+  function defaultCfg() { return { title: '', tasks: [], listOnHome: true, ar: Object.assign({}, AR_DEF) }; }   // 新代碼：空白題庫＋預設公開
   async function submitCreate() {
     const code = ($('create-code').value || '').replace(/\D/g, '');
     if (code.length !== 5) { toast('⚠️ 請輸入完整的 5 位數字代碼！'); return; }
     if (code === '00000') { toast('⚠️ 00000 是公開代碼，請換一組'); return; }
     let pin = $('create-pin').value.trim(); if (!pin) pin = 'z' + Math.random().toString(36).slice(2, 9);   // 不填共用密碼：自動產生（本人用教師通行碼就能維護）
-    const cfg = defaultCfg();
+    const blank = defaultCfg();   // 後台從空白開始
+    const cfg = Object.assign({}, blank, { title: '預設題庫', tasks: JSON.parse(JSON.stringify(Banks.PRIME.tasks)), listOnHome: false });   // 雲端先放預設題庫，老師按儲存才換成新題目
     try {
       const d = await gasPost({ action: 'createNewRoom', roomCode: code, teacherPin: pin, teacherPass: S.teacherPass, config: cfg });
-      if (d.status === 'success') { toast(d.message || '✅ 已建立'); $('create-pin').value = ''; enterAdmin(code, pin, cfg); }
+      if (d.status === 'success') { toast(d.message || '✅ 已建立'); $('create-pin').value = ''; enterAdmin(code, pin, blank); }
       else toast(d.message || '建立失敗');
     } catch (e) { showConnError('（建立代碼連線失敗）'); }
   }
@@ -182,7 +183,7 @@ const Platform = (() => {
   function enterAdmin(code, pin, cfg) {
     S.code = code; S.pin = pin;
     const c = cfg && typeof cfg === 'object' ? cfg : {};
-    S.cfg = { title: stripZy(c.title || '我的遊樂場題庫'), tasks: cleanTasks(c), ar: Object.assign({}, AR_DEF, c.ar || {}), raw: c };
+    S.cfg = { title: stripZy(c.title || ''), tasks: cleanTasks(c), ar: Object.assign({}, AR_DEF, c.ar || {}), raw: c };
     closeOv('teacher-room-modal');
     $('admin-title').textContent = `⚙️ 代碼 [${code}] 管理後台`;
     renderTasks(); adminTab('tasks'); showOv('admin-overlay');
@@ -203,7 +204,7 @@ const Platform = (() => {
     const c = S.cfg, p = $('admin-panel-tasks');
     p.innerHTML = `
       <div class="pf-sec"><h3>📝 基本設定</h3>
-        <div class="pf-row"><label>題庫名稱</label><input id="cfg-title" maxlength="30" value="${esc(c.title)}"></div>
+        <div class="pf-row"><label>題庫名稱</label><input id="cfg-title" maxlength="30" value="${esc(c.title)}" placeholder="請輸入單元名稱（必填）"></div>
         <div class="pf-row"><label>預設玩法</label>${seg('cfg-mode', ['memory', 'match', 'seq', 'fill'], c.ar.mode, v => ({ memory: '🃏 翻牌配對', match: '🔗 連連看', seq: '🔢 排序', fill: '✏️ 填空' })[v])}</div>
         <div class="pf-row"><label>畫面版面</label>${seg('cfg-lay', ['auto', 'big', 'tab'], c.ar.lay, v => ({ auto: '自動判斷', big: '🖥️ 大螢幕版', tab: '📱 平板版' })[v])}<small style="color:#64748b">（大螢幕版：可以點的卡片都在下方 2/3，學生摸得到）</small></div>
         <div class="pf-row"><label>預設人數/組數</label>${seg('cfg-n', [1, 2, 3, 4], c.ar.n, v => `${v}`)}<small style="color:#64748b">（連連看、排序、填空最多 2 組）</small></div>
@@ -221,7 +222,7 @@ const Platform = (() => {
       <div class="pf-sec"><h3>📋 快速貼上題目</h3>
         <textarea id="quick-paste" rows="5" placeholder="任務：哪一個是哺乳類？&#10;正確：鯨魚, 蝙蝠&#10;錯誤：鯊魚, 企鵝, 青蛙"></textarea>
         <div class="pf-tools"><button type="button" id="btn-paste-add">➕ 加到題目最後面</button></div>
-        <p class="pf-note">💡 也可以用「阿集電腦教室 ➔ 課堂桌遊題目生成器」3 分鐘出好題目再貼上。</p></div>
+        <p class="pf-note">💡 點 <a href="https://gemini.google.com/gem/1xGeE_rij5N9Ycmymlxzhc6tWkkGG0cqn?usp=sharing" target="_blank" rel="noopener" style="color:#7c3aed;font-weight:900">✨ AI 出題小幫手</a>（上傳教材或輸入關鍵字），產生題目後整段貼在這裡。</p></div>
       <div class="pf-sec"><h3>📥 從「氣球拍拍」匯入題目</h3>
         <div class="pf-row"><label>氣球拍拍代碼</label><input id="import-code" maxlength="5" inputmode="numeric" placeholder="5 位數" style="max-width:140px"><button type="button" id="btn-import">📥 匯入</button></div>
         <p class="pf-note">兩個遊戲的題目格式一樣，匯入後會加到題目最後面（不會改到氣球拍拍原本的題庫）。</p></div>
@@ -258,15 +259,24 @@ const Platform = (() => {
       toast(`✅ 已從氣球拍拍 [${code}] 匯入 ${tasks.length} 題（記得按儲存）`);
     } catch (e) { toast('⚠️ 連不到氣球拍拍的雲端題庫，請稍後再試'); }
   }
+  // 儲存前檢查：單元名稱必填、至少 1 題
+  function precheck() {
+    if (document.getElementById('task-tbody')) collectTasks();
+    const t = $('cfg-title');
+    if (t && !t.value.trim()) { toast('⚠️ 請先輸入「單元名稱」再儲存！'); t.focus(); t.style.outline = '4px solid #f59e0b'; setTimeout(() => { t.style.outline = ''; }, 2500); return false; }
+    if (!S.cfg.tasks.some(x => x.task || x.correct.length)) { toast('⚠️ 還沒有題目：請按「✨ 打開 AI 出題小幫手」產生題目，貼到「快速貼上題目」'); return false; }
+    return true;
+  }
   async function saveCfg() {
     collectTasks();
+    if (!precheck()) return false;
     const tasks = S.cfg.tasks.filter(t => t.task || t.correct.length || t.wrong.length);
     const bad = tasks.findIndex(t => !t.task || !t.correct.length);
     if (!tasks.length) { toast('⚠️ 至少要有 1 題！'); return false; }
     if (bad >= 0) { toast(`⚠️ 第 ${bad + 1} 題的題目和正確答案都要填`); return false; }
     const pickOn = (id, d) => +((document.querySelector(`#${id} .on`) || {}).dataset?.v || d);
     const pickS = (id, d) => ((document.querySelector(`#${id} .on`) || {}).dataset || {}).v || d;
-    const out = Object.assign({}, S.cfg.raw || {}, { title: ($('cfg-title').value || '').trim() || '我的遊樂場題庫', tasks, enableZhuyin: $('cfg-zy').checked, ar: { mode: pickS('cfg-mode', 'memory'), n: pickOn('cfg-n', 2), qn: pickOn('cfg-qn', 8), tm: pickOn('cfg-tm', 120), lay: pickS('cfg-lay', 'auto') }, listOnHome: $('cfg-list-home').checked, gameType: 'arcade' });
+    const out = Object.assign({}, S.cfg.raw || {}, { title: ($('cfg-title').value || '').trim(), tasks, enableZhuyin: $('cfg-zy').checked, ar: { mode: pickS('cfg-mode', 'memory'), n: pickOn('cfg-n', 2), qn: pickOn('cfg-qn', 8), tm: pickOn('cfg-tm', 120), lay: pickS('cfg-lay', 'auto') }, listOnHome: $('cfg-list-home').checked, gameType: 'arcade' });
     delete out.roomPin; delete out.teacherPin; delete out.teacherPass;
     try {
       const d = await gasPost({ action: 'saveRoomConfig', roomCode: S.code, teacherPin: S.pin, teacherPass: S.teacherPass, config: out });
@@ -342,5 +352,5 @@ const Platform = (() => {
   }
   document.addEventListener('DOMContentLoaded', bind);
 
-  return { ready, loadRoom, markPlayed, uploadBatch, openBoard, boardRows, openTeacher, showConnError, loadRecentCodes, rememberCode, optView, stripZy, _S: S, saveCfg, _gasUrl: () => GAS_URL };
+  return { ready, loadRoom, markPlayed, uploadBatch, openBoard, boardRows, openTeacher, showConnError, loadRecentCodes, rememberCode, optView, stripZy, _S: S, saveCfg, precheck, _gasUrl: () => GAS_URL };
 })();
