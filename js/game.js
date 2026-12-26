@@ -13,7 +13,7 @@
 
   // ---------- 設定（記在這台電腦） ----------
   const CFG = Object.assign({ mode: 'memory', n: 2, bank: 'code', code: '00000', qn: { memory: 8, match: 4, seq: 6, fill: 8 }, tm: 120, early: true, tts: false,
-    chars: ['bear', 'bunny', 'cat', 'frog'], names: ['', '', '', ''], paste: '', layout: 'auto' },
+    chars: ['bear', 'bunny', 'cat', 'frog'], names: ['', '', '', ''], paste: '', layout: 'auto', zy: false },
     (() => { try { return JSON.parse(localStorage.getItem('AR_CFG') || '{}'); } catch (e) { return {}; } })());
   if (!MODES[CFG.mode]) CFG.mode = 'memory';
   if (typeof CFG.qn !== 'object') CFG.qn = { memory: 8, match: 4, seq: 6, fill: 8 };
@@ -31,10 +31,18 @@
   function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); }
   function overlay(id, on) { $('#' + id).classList.toggle('show', on); }
   function speak(t) { if (!CFG.tts || !t) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(Banks.plain(t)); u.lang = 'zh-TW'; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {} }
+  const ZT = (s) => Zhuyin.html(s);   // 加注音（body.zy-on 時才顯示）
   function cardHtml(raw) {
     const v = Platform.optView(raw);
-    return (v.img ? `<img src="${esc(v.img)}" alt="" draggable="false">` : '') + (v.text ? `<span class="ct">${esc(v.text)}</span>` : '');
+    return (v.img ? `<img src="${esc(v.img)}" alt="" draggable="false">` : '') + (v.text ? `<span class="ct">${ZT(v.zt)}</span>` : '');
   }
+  function applyZy() {
+    document.body.classList.toggle('zy-on', !!CFG.zy);
+    const b = document.getElementById('btn-zy'); if (b) { b.classList.toggle('off', !CFG.zy); b.title = CFG.zy ? '注音：開（點一下關閉）' : '注音：關（點一下開啟）'; }
+    const t = document.getElementById('tog-zy'); if (t) { t.classList.toggle('on', !!CFG.zy); t.textContent = CFG.zy ? 'ㄅㄆㄇ 注音：開' : 'ㄅㄆㄇ 注音：關'; }
+    setTimeout(() => { if (typeof relayout === 'function') relayout(); }, 30);
+  }
+  function toggleZy() { CFG.zy = !CFG.zy; saveCfg(); applyZy(); SFX.play.pop(); toast(CFG.zy ? 'ㄅㄆㄇ 已開啟注音' : '🔤 已切換為純國字'); }
   // 文字自動縮小到放得下
   function fit(el, max, min = 12) {
     if (!el || !el.clientWidth) return;
@@ -168,6 +176,7 @@
     $('#tog-sfx').addEventListener('click', () => { SFX.setSfx(!SFX.sfxOn); SFX.play.pop(); renderHome(); updTopIcons(); });
     $('#tog-music').addEventListener('click', () => { SFX.setMusic(!SFX.musicOn); renderHome(); updTopIcons(); });
     $('#tog-tts').addEventListener('click', () => { CFG.tts = !CFG.tts; saveCfg(); renderHome(); });
+    $('#tog-zy').addEventListener('click', toggleZy);
     $('#tog-lay').addEventListener('click', () => { SFX.play.pop(); CFG.layout = { auto: 'big', big: 'tab', tab: 'auto' }[CFG.layout] || 'auto'; saveCfg(); renderHome(); toast(isBig() ? '🖥️ 大螢幕版：可以點的卡片都放在下方 2/3，學生摸得到' : '📱 平板版：卡片排滿整個畫面，適合平板練習'); });
     $('#btn-fs-home').addEventListener('click', toggleFs);
     $('#btn-start').addEventListener('click', startSession);
@@ -192,6 +201,7 @@
         if (MODES[res.ar.mode]) CFG.mode = res.ar.mode;
         if (+res.ar.n > 0) CFG.n = +res.ar.n;
         if (['auto', 'big', 'tab'].includes(res.ar.lay)) CFG.layout = res.ar.lay;
+        CFG.zy = !!res.zy; applyZy();
         if (+res.ar.qn > 0) { CFG.qn[CFG.mode] = +res.ar.qn; CFG.qn[CFG.mode] = qnOf(CFG.mode); }
         if (+res.ar.tm > 0) CFG.tm = +res.ar.tm;
         saveCfg(); renderHome();
@@ -258,6 +268,7 @@
     };
     buildStage();
     show('game');
+    relayout();
     openReady();
   }
 
@@ -306,7 +317,7 @@
     G.phase = 'play'; G.t0 = Date.now();
     clearInterval(tick);
     tick = setInterval(updTimer, 200); updTimer();
-    if (G.mode === 'memory') memTurnBanner(true);
+    if (G.mode === 'memory') { layoutMemory(); memTurnBanner(true); }
     else G.players.forEach(p => renderQ(p));
   }
   function updTimer() {
@@ -326,7 +337,7 @@
   // ================= 舞台 =================
   function buildStage() {
     const st = $('#stage'); clearMinis(st); st.innerHTML = ''; st.className = 'm-' + G.mode;
-    $('#game').classList.toggle('lay-big', !!G.big);
+    document.body.classList.toggle('lay-big', !!G.big);
     $('#mode-pill').textContent = MODES[G.mode].name;
     setTimer(1, G.tm);
     if (G.mode === 'memory') return buildMemory(st);
@@ -397,11 +408,11 @@
     p.left = pairs.length;
     const qs = pairs.map((pr, k) => ({ pr, k })), as = Banks.shuffle(qs);
     if (G.big) {   // 大螢幕：題目字在上方（只要看），放答案的格子和答案卡都在下方 2/3
-      p.body.innerHTML = `<div class="mb-qrow">${qs.map(({ pr, k }) => `<div class="m-q" data-drop data-k="${k}"><div class="m-qt" data-fit="40" data-fitmin="14">${esc(pr.q)}</div><div class="m-slot"><span>⬇ 放這裡</span></div></div>`).join('')}</div>
+      p.body.innerHTML = `<div class="mb-qrow">${qs.map(({ pr, k }) => `<div class="m-q" data-drop data-k="${k}"><div class="m-qt" data-fit="40" data-fitmin="14"><span class="ct">${ZT(pr.q)}</span></div><div class="m-slot"><span>⬇ 放這裡</span></div></div>`).join('')}</div>
         <div class="m-head">⬆ 把下面的答案拖到對的題目格子（也可以先點答案、再點格子）</div>
         <div class="mb-arow">${as.map(({ pr, k }) => `<div class="m-a" data-k="${k}"><div class="m-at" data-fit="56" data-fitmin="12">${cardHtml(pr.a)}</div></div>`).join('')}</div>`;
     } else p.body.innerHTML = `<div class="m-head">把右邊的答案拖到對的題目旁邊（也可以先點答案、再點題目）</div>
-      <div class="m-grid"><div class="m-col">${qs.map(({ pr, k }) => `<div class="m-q" data-drop data-k="${k}"><div class="m-qt" data-fit="34">${esc(pr.q)}</div><div class="m-slot"></div></div>`).join('')}</div>
+      <div class="m-grid"><div class="m-col">${qs.map(({ pr, k }) => `<div class="m-q" data-drop data-k="${k}"><div class="m-qt" data-fit="34"><span class="ct">${ZT(pr.q)}</span></div><div class="m-slot"></div></div>`).join('')}</div>
       <div class="m-col">${as.map(({ pr, k }) => `<div class="m-a" data-k="${k}"><div class="m-at" data-fit="34">${cardHtml(pr.a)}</div></div>`).join('')}</div></div>`;
     p.sel = null;
     const tryMatch = (a, q) => {
@@ -432,7 +443,7 @@
     let cards = Banks.shuffle(q.order.map((t, k) => ({ t, k })));
     if (cards.every((c, i) => c.k === i)) cards = cards.slice(1).concat(cards[0]);   // 不要一開始就排好
     p.tries = 0;
-    p.body.innerHTML = `<div class="q-card"><span class="q-tag">${esc(q.tag)}</span><div class="q-text" data-fit="${G.big ? 56 : 44}" data-fitmin="16">${esc(q.text)}</div></div>
+    p.body.innerHTML = `<div class="q-card"><span class="q-tag">${ZT(q.tag)}</span><div class="q-text" data-fit="${G.big ? 56 : 44}" data-fitmin="16"><span class="ct">${ZT(q.text)}</span></div></div>
       <div class="s-slots">${q.order.map((_, k) => `<div class="s-slot" data-drop data-pos="${k}"><span class="s-no">${k + 1}</span></div>`).join('')}</div>
       <div class="s-tray" data-drop data-tray>${cards.map(c => `<div class="s-card" data-k="${c.k}"><div class="s-ct" data-fit="${G.big ? 48 : 30}" data-fitmin="11">${cardHtml(c.t)}</div></div>`).join('')}</div>
       <div class="s-hint">拖到 1、2、3… 的格子裡（點一下卡片＝放到下一格；點格子裡的卡片＝拿回來）</div>`;
@@ -479,8 +490,8 @@
     const q = G.content.list[p.qi];
     const opts = Banks.shuffle([q.correct, ...q.wrong]);
     p.qStart = Date.now();
-    p.body.innerHTML = `<div class="q-card fill">${q.lead ? `<div class="f-lead" data-fit="${G.big ? 54 : 46}" data-fitmin="16">${esc(q.lead)}</div>` : ''}
-        <div class="f-sent" data-fit="${G.big ? 58 : q.lead ? 40 : 50}" data-fitmin="16"><span>${esc(q.before)}</span><span class="f-blank" data-drop>？</span><span>${esc(q.after)}</span></div></div>
+    p.body.innerHTML = `<div class="q-card fill">${q.lead ? `<div class="f-lead" data-fit="${G.big ? 54 : 46}" data-fitmin="16"><span class="ct">${ZT(q.lead)}</span></div>` : ''}
+        <div class="f-sent" data-fit="${G.big ? 58 : q.lead ? 40 : 50}" data-fitmin="16"><span>${ZT(q.before)}</span><span class="f-blank" data-drop>？</span><span>${ZT(q.after)}</span></div></div>
       <div class="f-opts n${opts.length}">${opts.map((o, k) => `<div class="f-chip o${k}" data-v="${esc(o)}"><div class="f-ct" data-fit="${G.big ? 64 : 34}" data-fitmin="12">${cardHtml(o)}</div></div>`).join('')}</div>`;
     const blank = p.body.querySelector('.f-blank');
     const answer = (chip) => {
@@ -522,7 +533,7 @@
     const board = st.querySelector('.mem-board');
     cards.forEach((c, idx) => {
       const el = document.createElement('div'); el.className = `mc ${c.side}`; el.dataset.idx = idx;
-      el.innerHTML = `<div class="mc-in"><div class="mc-back"><span>${c.side === 'q' ? '❓' : '💡'}</span></div><div class="mc-front"><em>${c.side === 'q' ? '題目' : '答案'}</em><div class="mc-t" data-fit="40" data-fitmin="11">${c.side === 'q' ? esc(c.text) : cardHtml(c.text)}</div></div></div>`;
+      el.innerHTML = `<div class="mc-in"><div class="mc-back"><span>${c.side === 'q' ? '❓' : '💡'}</span></div><div class="mc-front"><em>${c.side === 'q' ? '題目' : '答案'}</em><div class="mc-t" data-fit="40" data-fitmin="11">${c.side === 'q' ? `<span class="ct">${ZT(c.text)}</span>` : cardHtml(c.text)}</div></div></div>`;
       el.addEventListener('pointerdown', (e) => { e.preventDefault(); flipCard(el, c); });
       board.appendChild(el); c.el = el;
     });
@@ -532,7 +543,9 @@
   function layoutMemory() {
     if (!G || G.mode !== 'memory') return;
     const board = $('#stage .mem-board'); if (!board) return;
-    const N = G.mem.cards.length, W = board.clientWidth, H = board.clientHeight, gap = Math.max(8, Math.min(W, H) * 0.014);
+    const N = G.mem.cards.length, W = board.clientWidth, H = board.clientHeight;
+    if (!W || !H) return;
+    const gap = Math.max(8, Math.min(W, H) * 0.014);
     let best = { s: 0, cols: 4 };
     for (let cols = 2; cols <= 8; cols++) {
       const rows = Math.ceil(N / cols), cw = (W - gap * (cols - 1)) / cols, ch = (H - gap * (rows - 1)) / rows;
@@ -542,10 +555,11 @@
     board.style.gridTemplateColumns = `repeat(${best.cols}, ${Math.floor(best.w)}px)`;
     board.style.gridAutoRows = `${Math.floor(best.h)}px`;
     board.style.gap = gap + 'px';
-    board.querySelectorAll('.mc-t').forEach(t => { t.dataset.fit = Math.round(Math.min(best.h * 0.3, best.w * 0.2, 48)); });
+    board.querySelectorAll('.mc-t').forEach(t => { t.dataset.fit = Math.round(Math.min(best.h * 0.32, best.w * 0.22, 64)); });
     requestAnimationFrame(fitAll);
   }
   function updMemBar() {
+    if (!G || G.mode !== 'memory' || !G.mem) return;
     G.players.forEach((p, i) => {
       p.el.classList.toggle('on', G.n > 1 && i === G.mem.turn && G.phase === 'play');
       p.el.querySelector('.pairs').textContent = p.correct; p.el.querySelector('.sc').textContent = p.score;
@@ -568,6 +582,7 @@
     const [a, b] = m.open, p = G.players[m.turn];
     if (a.k === b.k && a.side !== b.side) {
       setTimeout(() => {
+        if (!G || G.mem !== m) return;
         [a, b].forEach(x => { x.el.classList.add('done'); x.el.style.setProperty('--pc', p.color); });
         m.found++; SFX.play.correct(); setTimeout(() => SFX.play.star(), 180);
         const mid = a.el.getBoundingClientRect(), mid2 = b.el.getBoundingClientRect();
@@ -582,9 +597,11 @@
       }, 520);
     } else {
       setTimeout(() => {
+        if (!G || G.mem !== m) return;
         SFX.play.wrong(); [a, b].forEach(x => { x.el.classList.add('nope'); });
         p.streak = 0; p.wrong++; setMood(p, 'hit', 0.9);
         setTimeout(() => {
+          if (!G || G.mem !== m) return;
           [a, b].forEach(x => x.el.classList.remove('open', 'nope'));
           m.open = []; m.lock = false;
           if (G.n > 1) { m.turn = (m.turn + 1) % G.n; memTurnBanner(); } else updMemBar();
@@ -681,6 +698,7 @@
     G.content = content; G.done = 0; G.replay = true; G.phase = 'ready';
     G.players.forEach(p => Object.assign(p, { score: 0, correct: 0, wrong: 0, streak: 0, maxStreak: 0, qi: 0, fin: false, finAt: 0, wrongQs: [], mood: 'idle' }));
     buildStage();
+    relayout();
     openReady();
   }
   function updTopIcons() {
@@ -695,6 +713,9 @@
   $('#btn-sfx').addEventListener('click', () => { SFX.setSfx(!SFX.sfxOn); updTopIcons(); });
   $('#btn-music').addEventListener('click', () => { SFX.setMusic(!SFX.musicOn); updTopIcons(); });
   $('#btn-fs').addEventListener('click', toggleFs);
+  $('#btn-zy').addEventListener('click', toggleZy);
+  applyZy();
+  Zhuyin.onChange(() => setTimeout(relayout, 50));
   holdButton($('#end-l'), 1000, endChallenge); holdButton($('#end-r'), 1000, endChallenge);
   holdButton($('#ready-end-l'), 1000, goHome); holdButton($('#ready-end-r'), 1000, goHome);
   holdButton($('#ready-start'), 1000, () => { if (!readyStarting) { readyStarting = true; SFX.play.go(); beginCountdown(); } });

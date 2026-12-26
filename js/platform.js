@@ -38,7 +38,7 @@ const Platform = (() => {
     const bar = s.indexOf('|');
     if (bar >= 0) { const a = s.slice(0, bar).trim(), b = s.slice(bar + 1).trim(); if (/^(https?:|data:image)/i.test(b)) { s = a; url = b; } else if (/^(https?:|data:image)/i.test(a)) { s = b; url = a; } }
     if (!url && /^(https?:|data:image)/i.test(s)) { url = s; s = ''; }
-    return { text: stripZy(s), img: url };
+    return { text: stripZy(s), img: url, zt: s };
   }
   function cleanTasks(cfg) {
     return (cfg && Array.isArray(cfg.tasks) ? cfg.tasks : []).map(t => ({
@@ -56,7 +56,7 @@ const Platform = (() => {
     try {
       const d = await gasGet({ action: 'getRoomConfig', roomCode: code });
       const tasks = cleanTasks(d && d.config);
-      if (d && d.status === 'success' && tasks.length) return { ok: true, bank: { title: stripZy(d.config.title || '自訂題庫'), tasks }, ar: d.config.ar || null };
+      if (d && d.status === 'success' && tasks.length) return { ok: true, bank: { title: stripZy(d.config.title || '自訂題庫'), tasks }, ar: d.config.ar || null, zy: d.config.enableZhuyin === true };
       if (code === '00000') return { ok: true, bank: Banks.PRIME, isDefault: true };
       return { ok: false, reason: 'bad-code' };   // 🚫 非 00000 絕不退回預設題庫
     } catch (e) {
@@ -209,6 +209,7 @@ const Platform = (() => {
         <div class="pf-row"><label>預設人數/組數</label>${seg('cfg-n', [1, 2, 3, 4], c.ar.n, v => `${v}`)}<small style="color:#64748b">（連連看、排序、填空最多 2 組）</small></div>
         <div class="pf-row"><label>預設題數</label>${seg('cfg-qn', [6, 8, 10, 12], c.ar.qn, v => `${v}`)}<small style="color:#64748b">（翻牌＝幾對；其他玩法自動換成最接近的題數）</small></div>
         <div class="pf-row"><label>遊戲時間</label>${seg('cfg-tm', [60, 90, 120, 180], c.ar.tm, v => v % 60 ? `${v / 60} 分` : `${v / 60} 分鐘`)}</div>
+        <div class="pf-row"><label class="pf-check"><input type="checkbox" id="cfg-zy" ${S.cfg.raw && S.cfg.raw.enableZhuyin === true ? 'checked' : ''}> ㄅㄆㄇ 學生輸入這個代碼時，預設開啟注音（低年級建議勾選）</label></div>
         <div class="pf-row"><label class="pf-check"><input type="checkbox" id="cfg-list-home" ${S.cfg.raw && S.cfg.raw.listOnHome === true ? 'checked' : ''}> 🔥 公開這組代碼：列在首頁「最近大家在玩」和阿集老師的「代碼公開區」</label></div>
         <p class="pf-note">學生輸入這個代碼時會自動套用玩法、人數、題數、時間；上台前在首頁還是可以臨時改。公開後其他老師也能直接用這組題目（預設不公開）。</p></div>
       <div class="pf-sec"><h3>❓ 題目（同一份題目，4 種玩法都能玩）</h3>
@@ -265,7 +266,7 @@ const Platform = (() => {
     if (bad >= 0) { toast(`⚠️ 第 ${bad + 1} 題的題目和正確答案都要填`); return false; }
     const pickOn = (id, d) => +((document.querySelector(`#${id} .on`) || {}).dataset?.v || d);
     const pickS = (id, d) => ((document.querySelector(`#${id} .on`) || {}).dataset || {}).v || d;
-    const out = Object.assign({}, S.cfg.raw || {}, { title: ($('cfg-title').value || '').trim() || '我的遊樂場題庫', tasks, ar: { mode: pickS('cfg-mode', 'memory'), n: pickOn('cfg-n', 2), qn: pickOn('cfg-qn', 8), tm: pickOn('cfg-tm', 120), lay: pickS('cfg-lay', 'auto') }, listOnHome: $('cfg-list-home').checked, gameType: 'arcade' });
+    const out = Object.assign({}, S.cfg.raw || {}, { title: ($('cfg-title').value || '').trim() || '我的遊樂場題庫', tasks, enableZhuyin: $('cfg-zy').checked, ar: { mode: pickS('cfg-mode', 'memory'), n: pickOn('cfg-n', 2), qn: pickOn('cfg-qn', 8), tm: pickOn('cfg-tm', 120), lay: pickS('cfg-lay', 'auto') }, listOnHome: $('cfg-list-home').checked, gameType: 'arcade' });
     delete out.roomPin; delete out.teacherPin; delete out.teacherPass;
     try {
       const d = await gasPost({ action: 'saveRoomConfig', roomCode: S.code, teacherPin: S.pin, teacherPass: S.teacherPass, config: out });

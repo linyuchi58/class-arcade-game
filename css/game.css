@@ -360,3 +360,38 @@ button { font-family: inherit; cursor: pointer; }
 .lay-big .mp-st { font-size: clamp(15px, 2.4vh, 26px); }
 .lay-big .mp-turn { top: -2.2vh; font-size: clamp(14px, 2.2vh, 22px); }
 .lay-big .mp-solo { font-size: clamp(18px, 3vh, 30px); padding: 1vh 26px; }
+
+/* ---------- 首頁下方：排行榜／教師後台（矮個子老師也按得到） ---------- */
+.home-bottom { display: flex; justify-content: center; gap: 12px; margin-top: 1.4vh; }
+.home-bottom .btn-ghost { font-size: clamp(14px, 1.9vh, 19px); padding: .7vh 18px; }
+/* ---------- ㄅㄆㄇ 注音（國字右邊直排） ---------- */
+.zc { display: inline-flex; align-items: center; vertical-align: middle; }
+.zy { display: none; }
+body.zy-on .zy { display: inline-flex; align-items: flex-end; position: relative; margin: 0 .04em 0 .05em; font-size: .3em; line-height: 1.02; font-weight: 700; }
+.zb { display: inline-flex; flex-direction: column; align-items: center; }
+.zy i { font-style: normal; }
+.zy .zt { margin-left: .02em; margin-bottom: .3em; font-size: .95em; }
+.zy .zl { position: absolute; top: -1em; left: 0; right: 0; text-align: center; }
+/* ---------- 老師用的小按鈕 ---------- */
+.ctl-icons { display: flex; gap: .8vw; align-items: center; }
+#btn-zy { font-weight: 900; color: #7c3aed; }
+#btn-zy.off { color: #94a3b8; }
+#ready .r-row { min-height: 14vh; }
+/* 🖥️ 大螢幕版的最上排（比照拖曳分類）：結束鈕是左右兩側的長條，下緣約在畫面 16%；小按鈕放在最上排的下緣 */
+.lay-big #topbar { height: 17vh; align-items: stretch; padding: 1vh 1vw 0; gap: 1vw; }
+.lay-big #topbar .hold-end { flex: 0 0 64px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 4px 1.2vh; font-size: clamp(14px, 2vh, 19px); }
+.lay-big #topbar .pill { align-self: flex-start; margin-top: .6vh; }
+.lay-big #topbar .top-mid { align-items: center; }
+.lay-big #topbar .timer { width: 13vh; height: 13vh; }
+.lay-big #topbar .timer .num { font-size: 5.4vh; }
+.lay-big #topbar .ctl-icons { align-self: flex-end; margin-bottom: .6vh; }
+.lay-big #topbar .icon-btn { width: 6vh; height: 6vh; }
+/* 看板區配合縮小：可以摸的卡片仍在畫面 38% 以下 */
+.lay-big .th { height: 6vh; }
+.lay-big .q-card { flex: 0 0 12vh; height: 12vh; margin-top: 1.4vh; padding-top: 1vh; }
+.lay-big .q-card.fill { flex: 0 0 15vh; height: 15vh; }
+.lay-big .mb-qrow .m-qt { flex: 0 0 12vh; height: 12vh; }
+.lay-big #stage.m-memory .mem-bar { flex: 0 0 19vh; padding-top: 2.4vh; }
+.lay-big .mp { flex-direction: row; padding: .6vh 1.6vw .6vh .6vw; }
+.lay-big .mp .mascot { width: 13vh; height: 12vh; }
+.start-row { align-items: center; flex-wrap: wrap; }

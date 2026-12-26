@@ -16,8 +16,7 @@
 <!-- ================= 首頁 ================= -->
 <section id="home" class="screen active">
   <div class="home-card">
-    <div class="home-top"><button class="btn-ghost sm" id="btn-board-home">🏆 排行榜</button><button class="btn-ghost sm" id="btn-teacher">👩‍🏫 教師後台</button></div>
-    <h1 class="logo"><span class="t">🎪 課堂遊樂場</span><span class="sub">同一份題目，4 種玩法！大螢幕上 1～4 位同學一起挑戰</span></h1>
+        <h1 class="logo"><span class="t">🎪 課堂遊樂場</span><span class="sub">同一份題目，4 種玩法！大螢幕上 1～4 位同學一起挑戰</span></h1>
 
     <div class="row"><span class="lbl">🎮 玩法</span>
       <div class="modes" id="mode-chips">
@@ -60,13 +59,14 @@
         <button class="tog" id="tog-early">🏁 先完成的組就結束比賽</button>
         <button class="tog" id="tog-sfx">🔊 音效</button>
         <button class="tog" id="tog-music">🎵 背景音樂</button>
+        <button class="tog" id="tog-zy">ㄅㄆㄇ 注音</button>
         <button class="tog" id="tog-tts">🗣️ 唸題目</button>
         <button class="tog" id="tog-lay">🖥️ 版面：自動</button>
       </div>
     </div>
     <div class="start-row">
       <button class="btn-ghost" id="btn-fs-home">⛶ 全螢幕</button>
-      <button class="btn-start" id="btn-start">▶️ 開始挑戰</button>
+      <button class="btn-start" id="btn-start">▶️ 開始挑戰</button><button class="btn-ghost sm" id="btn-board-home">🏆 排行榜</button><button class="btn-ghost sm" id="btn-teacher">👩‍🏫 教師後台</button>
     </div>
   </div>
 </section>
@@ -80,9 +80,12 @@
       <div class="timer" id="timer"><svg viewBox="0 0 100 100"><circle class="bgc" cx="50" cy="50" r="42"/><circle class="fg" id="timer-fg" cx="50" cy="50" r="42" stroke-dasharray="263.9" stroke-dashoffset="0"/></svg><div class="num" id="timer-num">60</div></div>
     </div>
     <span class="pill" id="mode-pill">🃏 翻牌配對</span>
-    <button class="icon-btn" id="btn-sfx" title="音效">🔊</button>
-    <button class="icon-btn" id="btn-music" title="背景音樂">🎵</button>
-    <button class="icon-btn" id="btn-fs" title="全螢幕／離開全螢幕">⛶</button>
+    <div class="ctl-icons">
+      <button class="icon-btn" id="btn-zy" title="顯示／隱藏注音">ㄅ</button>
+      <button class="icon-btn" id="btn-sfx" title="音效">🔊</button>
+      <button class="icon-btn" id="btn-music" title="背景音樂">🎵</button>
+      <button class="icon-btn" id="btn-fs" title="全螢幕／離開全螢幕">⛶</button>
+    </div>
     <button class="hold-end" id="end-r"><span class="fill"></span>⏹ 結束<small>按住 1 秒</small></button>
   </div>
   <div id="stage"></div>
@@ -160,6 +163,7 @@
 <div id="toast"></div>
 <div class="ver">課堂遊樂場 v1.0</div>
 
+<script src="js/zhuyin.js?v=1.0"></script>
 <script src="js/audio.js?v=1.0"></script>
 <script src="js/scene.js?v=1.0"></script>
 <script src="js/fx.js?v=1.0"></script>
